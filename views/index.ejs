@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Moon Caps</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="nav-center">
+      <img src="/logo.png" alt="Moon Caps Logo" class="logo" />
+    </div>
+    <div class="nav-right">
+      <img src="/carrito.png" alt="Carrito de compras" class="icon-cart" id="open-cart" />
+    </div>
+  </nav>
+
+  <!-- MENU CARRITO -->
+  <div id="cart-menu" class="cart-menu hidden">
+    <div class="cart-header">
+      <h2>Tu Carrito</h2>
+      <button id="close-cart" class="close-cart-btn">X</button>
+    </div>
+
+    <div id="cart-items"></div>
+
+    <button class="checkout-btn">Finalizar compra</button>
+  </div>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Explora el estilo fuera de este mundo</h1>
+      <p class="scroll-msg">Desliza para conocer nuestros productos.</p>
+    </div>
+  </section>
+
+  <!-- Sección de gorras -->
+  <section class="gorras">
+    <h2>Nuestras Gorras</h2>
+    <div class="grid">
+
+      <% productos.forEach(p => { %>
+      <div class="gorra product-card" 
+           data-id="<%= p.id %>" 
+           data-nombre="<%= p.nombre %>" 
+           data-precio="<%= p.precio %>" 
+           data-img="<%= p.img %>"
+           data-desc="<%= p.descripcion %>">
+
+        <img src="<%= p.img %>" alt="<%= p.nombre %>" />
+        <h3><%= p.nombre %></h3>
+        <p>$<%= p.precio %></p>
+      </div>
+      <% }) %>
+
+    </div>
+  </section>
+
+  <!-- MODAL -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-content">
+      <span class="close" id="close-modal">&times;</span>
+
+      <img id="modal-img" class="modal-img" />
+
+      <h2 id="modal-nombre"></h2>
+      <p id="modal-desc"></p>
+      <p class="modal-precio" id="modal-precio"></p>
+
+      <button id="add-cart-btn" class="btn-add">Agregar al carrito</button>
+    </div>
+  </div>
+
+<script>
+  /* ----------------- VARIABLES ----------------- */
+  const cards = document.querySelectorAll(".product-card");
+  const modal = document.getElementById("modal");
+  const closeModalBtn = document.getElementById("close-modal");
+
+  const modalImg = document.getElementById("modal-img");
+  const modalNombre = document.getElementById("modal-nombre");
+  const modalDesc = document.getElementById("modal-desc");
+  const modalPrecio = document.getElementById("modal-precio");
+  const addCartBtn = document.getElementById("add-cart-btn");
+
+  let currentProductId = null;
+
+  /* ----------- ABRIR MODAL DE PRODUCTO ---------- */
+  cards.forEach(card => {
+    card.addEventListener("click", () => {
+      currentProductId = card.dataset.id;
+
+      modalImg.src = card.dataset.img;
+      modalNombre.textContent = card.dataset.nombre;
+      modalDesc.textContent = card.dataset.desc;
+      modalPrecio.textContent = "$" + card.dataset.precio;
+
+      modalNombre.dataset.id = card.dataset.id;
+
+
+      modal.classList.remove("hidden");
+    });
+  });
+
+  /* --------------- CERRAR MODAL ----------------- */
+  closeModalBtn.addEventListener("click", () => modal.classList.add("hidden"));
+  modal.addEventListener("click", e => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+
+ /* ----------------- CARRITO MENU ---------------- */
+const cartMenu = document.getElementById("cart-menu");
+const openCart = document.getElementById("open-cart");
+const closeCart = document.getElementById("close-cart");
+const cartItemsDiv = document.getElementById("cart-items");
+
+// badge del carrito
+let cartBadge = document.createElement("div");
+cartBadge.classList.add("cart-badge");
+openCart.parentElement.appendChild(cartBadge);
+
+openCart.addEventListener("click", () => {
+  cartMenu.classList.remove("hidden");
+  cargarCarrito();
+});
+
+closeCart.addEventListener("click", () => {
+  cartMenu.classList.add("hidden");
+});
+
+/* --------------- CARGAR CARRITO ---------------- */
+async function cargarCarrito() {
+  const res = await fetch("/api/carrito");
+  const items = await res.json();
+
+  cartItemsDiv.innerHTML = "";
+
+  let total = 0;
+  let count = 0;
+
+  items.forEach(item => {
+    total += Number(item.precio);
+    count++;
+
+    const div = document.createElement("div");
+    div.classList.add("cart-item");
+
+    div.innerHTML = `
+      <div class="cart-item-left">
+        <img src="${item.img}" class="cart-thumb" />
+        <p>${item.nombre}</p>
+      </div>
+
+      <button onclick="eliminar(${item.id})" class="cart-x">✕</button>
+    `;
+
+    cartItemsDiv.appendChild(div);
+  });
+
+  // actualizar badge
+  cartBadge.textContent = count;
+  cartBadge.style.display = count > 0 ? "flex" : "none";
+
+  // total abajo del carrito
+  const totalDiv = document.createElement("div");
+  totalDiv.classList.add("cart-total");
+  totalDiv.innerHTML = `<h3>Total: $${total}</h3>`;
+
+  cartItemsDiv.appendChild(totalDiv);
+}
+
+/* --------------- ELIMINAR PRODUCTO -------------- */
+async function eliminar(id) {
+  await fetch("/api/carrito/" + id, { method: "DELETE" });
+  cargarCarrito();
+}
+
+/* ----------- AGREGAR AL CARRITO (MYSQL) ----------- */
+addCartBtn.addEventListener("click", async () => {
+  await fetch("/api/carrito", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      producto_id: currentProductId,
+      nombre: modalNombre.textContent,
+      precio: modalPrecio.textContent.replace("$", "").trim()
+    })
+  });
+
+  alert("Producto agregado al carrito");
+  modal.classList.add("hidden");
+  cargarCarrito();
+});
+
+</script>
+
+</body>
+</html>
